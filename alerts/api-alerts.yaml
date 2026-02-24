@@ -1,0 +1,71 @@
+# API Service Alerts
+# These rules monitor application-level health metrics
+# Reference: docs/alerting.md
+
+groups:
+  - name: api-alerts
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[5m])) by (service, namespace)
+            /
+            sum(rate(http_requests_total[5m])) by (service, namespace)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "High error rate on {{ $labels.service }}"
+          description: |
+            Service {{ $labels.service }} in namespace {{ $labels.namespace }} 
+            has an error rate of {{ $value | humanizePercentage }}.
+            This exceeds the 5% threshold.
+          runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#higherrorrate"
+          dashboard_url: "http://grafana.observability:3000/d/api-service-overview"
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (service, namespace, le)
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High P95 latency on {{ $labels.service }}"
+          description: |
+            Service {{ $labels.service }} in namespace {{ $labels.namespace }} 
+            has P95 latency of {{ $value | humanizeDuration }}.
+            This exceeds the 500ms threshold.
+          runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#highlatencyp95"
+          dashboard_url: "http://grafana.observability:3000/d/api-service-overview"
+
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (service, namespace, le)
+          ) > 1.0
+        for: 10m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High P99 latency on {{ $labels.service }}"
+          description: |
+            Service {{ $labels.service }} in namespace {{ $labels.namespace }} 
+            has P99 latency of {{ $value | humanizeDuration }}.
+          runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#highlatencyp95"
+
+      - alert: ServiceDown
+        expr: up{job=~".*-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "Service {{ $labels.job }} instance {{ $labels.instance }} is not responding."
+          runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#targetdown"

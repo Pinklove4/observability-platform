@@ -1,0 +1,56 @@
+# Secrets - NEVER commit actual secrets
+*.secret
+*.key
+*.pem
+secrets/
+*.env
+.env*
+
+# Local development
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+*.log
+
+# Build artifacts
+dist/
+build/
+*.tar.gz
+*.zip
+
+# Terraform (if used)
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+
+# Helm (if used)
+charts/*.tgz
+*.tgz
+
+# Test outputs
+coverage/
+*.test
+test-results/
+
+# Local config overrides
+*.local.yaml
+*.local.yml
+config.local.*
+
+# Generated files
+*.generated.*
+
+# kubeconfig files
+kubeconfig*
+.kube/

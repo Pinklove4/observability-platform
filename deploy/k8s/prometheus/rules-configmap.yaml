@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: rules
+data:
+  api-alerts.yaml: |
+    groups:
+      - name: api-alerts
+        rules:
+          - alert: HighErrorRate
+            expr: |
+              (
+                sum(rate(http_requests_total{status=~"5.."}[5m])) by (service, namespace)
+                /
+                sum(rate(http_requests_total[5m])) by (service, namespace)
+              ) > 0.05
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "High error rate on {{ $labels.service }}"
+              description: "Service {{ $labels.service }} in {{ $labels.namespace }} has error rate of {{ $value | humanizePercentage }}"
+              runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#higherrorrate"
+
+          - alert: HighLatencyP95
+            expr: |
+              histogram_quantile(0.95,
+                sum(rate(http_request_duration_seconds_bucket[5m])) by (service, namespace, le)
+              ) > 0.5
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High P95 latency on {{ $labels.service }}"
+              description: "Service {{ $labels.service }} in {{ $labels.namespace }} has P95 latency of {{ $value | humanizeDuration }}"
+              runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#highlatencyp95"
+
+  platform-alerts.yaml: |
+    groups:
+      - name: platform-alerts
+        rules:
+          - alert: PodCrashLooping
+            expr: |
+              increase(kube_pod_container_status_restarts_total[1h]) > 3
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod {{ $labels.pod }} is crash looping"
+              description: "Pod {{ $labels.pod }} in {{ $labels.namespace }} has restarted {{ $value }} times in the last hour"
+              runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#podcrashlooping"
+
+          - alert: TargetDown
+            expr: up == 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Target {{ $labels.job }} is down"
+              description: "Prometheus target {{ $labels.instance }} (job: {{ $labels.job }}) has been down for more than 5 minutes"
+              runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#targetdown"
+
+          - alert: PrometheusConfigReloadFailed
+            expr: prometheus_config_last_reload_successful == 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Prometheus config reload failed"
+              description: "Prometheus failed to reload configuration. Check prometheus logs for syntax errors."
+              runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#prometheusconfigreloadfailed"

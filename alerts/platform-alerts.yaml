@@ -1,0 +1,102 @@
+# Platform/Infrastructure Alerts
+# These rules monitor Kubernetes and infrastructure health
+# Reference: docs/alerting.md
+
+groups:
+  - name: platform-alerts
+    rules:
+      - alert: PodCrashLooping
+        expr: |
+          increase(kube_pod_container_status_restarts_total[1h]) > 3
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Pod {{ $labels.pod }} is crash looping"
+          description: |
+            Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} 
+            has restarted {{ $value | printf "%.0f" }} times in the last hour.
+          runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#podcrashlooping"
+
+      - alert: TargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Target {{ $labels.job }} is down"
+          description: |
+            Prometheus target {{ $labels.instance }} (job: {{ $labels.job }}) 
+            has been down for more than 5 minutes.
+          runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#targetdown"
+
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Prometheus config reload failed"
+          description: "Prometheus failed to reload configuration. Check logs for syntax errors."
+          runbook_url: "https://github.com/<CHANGE_ME>/observability-platform/blob/main/docs/runbooks.md#prometheusconfigreloadfailed"
+
+      - alert: HighMemoryUsage
+        expr: |
+          (
+            container_memory_working_set_bytes{container!=""}
+            / container_spec_memory_limit_bytes{container!=""}
+          ) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High memory usage for {{ $labels.container }}"
+          description: |
+            Container {{ $labels.container }} in pod {{ $labels.pod }} 
+            is using {{ $value | humanizePercentage }} of its memory limit.
+
+      - alert: HighCPUUsage
+        expr: |
+          (
+            sum(rate(container_cpu_usage_seconds_total{container!=""}[5m])) by (namespace, pod, container)
+            / sum(container_spec_cpu_quota{container!=""} / container_spec_cpu_period{container!=""}) by (namespace, pod, container)
+          ) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High CPU usage for {{ $labels.container }}"
+          description: |
+            Container {{ $labels.container }} in pod {{ $labels.pod }} 
+            is using {{ $value | humanizePercentage }} of its CPU limit.
+
+      - alert: PVCAlmostFull
+        expr: |
+          (
+            kubelet_volume_stats_used_bytes 
+            / kubelet_volume_stats_capacity_bytes
+          ) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "PVC {{ $labels.persistentvolumeclaim }} almost full"
+          description: |
+            PVC {{ $labels.persistentvolumeclaim }} in namespace {{ $labels.namespace }} 
+            is {{ $value | humanizePercentage }} full.
+
+      - alert: NodeNotReady
+        expr: kube_node_status_condition{condition="Ready", status="true"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Node {{ $labels.node }} is not ready"
+          description: "Kubernetes node {{ $labels.node }} has been in NotReady state for 5 minutes."

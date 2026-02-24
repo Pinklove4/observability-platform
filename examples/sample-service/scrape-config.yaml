@@ -1,0 +1,86 @@
+# Example: Pod/Deployment configuration for Prometheus scraping
+# Apply these annotations to enable automatic metrics collection
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-api
+  namespace: default  # <CHANGE_ME> to your namespace
+  labels:
+    app: sample-api
+    app.kubernetes.io/name: sample-api
+    app.kubernetes.io/component: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sample-api
+  template:
+    metadata:
+      labels:
+        app: sample-api
+        app.kubernetes.io/name: sample-api
+        # Used for dashboard filtering
+        service: sample-api
+      annotations:
+        # Enable Prometheus scraping
+        prometheus.io/scrape: "true"
+        # Port where metrics are exposed
+        prometheus.io/port: "8080"
+        # Path to metrics endpoint (default: /metrics)
+        prometheus.io/path: "/metrics"
+        # Scheme: http or https (default: http)
+        prometheus.io/scheme: "http"
+    spec:
+      containers:
+        - name: sample-api
+          image: your-registry/sample-api:latest  # <CHANGE_ME>
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # Health and readiness probes
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-api
+  namespace: default  # <CHANGE_ME>
+  labels:
+    app: sample-api
+  annotations:
+    # Alternative: scrape the service instead of pods
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  selector:
+    app: sample-api

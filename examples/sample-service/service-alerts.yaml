@@ -1,0 +1,73 @@
+# Example: Service-specific alert rules
+# Copy and customize for your service
+
+groups:
+  - name: sample-api-alerts
+    rules:
+      # High error rate for this specific service
+      - alert: SampleAPIHighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{service="sample-api", status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{service="sample-api"}[5m]))
+          ) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          service: sample-api
+          team: <CHANGE_ME>  # owning team
+        annotations:
+          summary: "Sample API error rate above 1%"
+          description: |
+            The sample-api service has an error rate of {{ $value | humanizePercentage }}.
+            Investigate immediately.
+          runbook_url: "https://github.com/<CHANGE_ME>/sample-api/blob/main/docs/runbooks.md#high-error-rate"
+
+      # High latency for this specific service
+      - alert: SampleAPIHighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket{service="sample-api"}[5m])) by (le)
+          ) > 0.3
+        for: 10m
+        labels:
+          severity: warning
+          service: sample-api
+          team: <CHANGE_ME>
+        annotations:
+          summary: "Sample API P95 latency above 300ms"
+          description: |
+            The sample-api service has P95 latency of {{ $value | humanizeDuration }}.
+          runbook_url: "https://github.com/<CHANGE_ME>/sample-api/blob/main/docs/runbooks.md#high-latency"
+
+      # Service-specific: queue depth too high
+      - alert: SampleAPIQueueBacklog
+        expr: app_queue_depth{service="sample-api"} > 100
+        for: 5m
+        labels:
+          severity: warning
+          service: sample-api
+          team: <CHANGE_ME>
+        annotations:
+          summary: "Sample API queue backlog"
+          description: |
+            The sample-api queue depth is {{ $value }}, indicating processing delays.
+
+      # Low cache hit rate
+      - alert: SampleAPILowCacheHitRate
+        expr: |
+          (
+            rate(app_cache_hits_total{service="sample-api"}[5m])
+            /
+            (rate(app_cache_hits_total{service="sample-api"}[5m]) + rate(app_cache_misses_total{service="sample-api"}[5m]))
+          ) < 0.8
+        for: 15m
+        labels:
+          severity: info
+          service: sample-api
+          team: <CHANGE_ME>
+        annotations:
+          summary: "Sample API cache hit rate below 80%"
+          description: |
+            Cache hit rate is {{ $value | humanizePercentage }}. Consider cache tuning.
